@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     record_dir: pathlib.Path = pathlib.Path('recordings')
     language: typing.Literal['ru', 'en'] = 'ru'
     log_level: typing.Literal['DEBUG', 'INFO', 'WARNING', 'ERROR'] = 'INFO'
+    sip_config: SecretStr | None = None
     pushgateway_url: AnyHttpUrl | None = None
     pushgateway_username: str | None = None
     pushgateway_password: SecretStr | None = None

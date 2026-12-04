@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import functools
 import json
 import pathlib
 import re
 import shutil
+import tempfile
 
 from structlog import get_logger
 
@@ -37,9 +39,14 @@ def report_attempt(report: RouteReport, succeeded: bool, *, emit_json: bool) -> 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Check SIP reachability and IVR prompts.")
-    parser.add_argument(
-        "--route", nargs=2, action="append", required=True, metavar=("CONF", "URI"),
-        help="pjsua config and destination SIP URI. Repeat for fallback routes.",
+    config_source = parser.add_mutually_exclusive_group(required=True)
+    config_source.add_argument(
+        '--route', nargs=2, action='append', metavar=('CONF', 'URI'),
+        help='pjsua config file and destination SIP URI. Repeat for fallback routes.',
+    )
+    config_source.add_argument(
+        '--destination', metavar='URI',
+        help='Destination SIP URI when the config comes from CALL_TESTER_SIP_CONFIG.',
     )
     parser.add_argument(
         "--record", action="store_true", help="Wait for an answer and save the audio as a WAV file."
@@ -75,7 +82,17 @@ def main() -> int:
         language=args.language,
         pushgateway_url=args.pushgateway_url,
     )
-    routes = tuple((pathlib.Path(config), destination) for config, destination in args.route)
+    sip_config = None
+    if args.destination is not None:
+        if not DESTINATION.fullmatch(args.destination):
+            parser.error('Provide a SIP URI with a public phone number for --destination.')
+        if settings.sip_config is None:
+            parser.error('--destination requires CALL_TESTER_SIP_CONFIG.')
+        sip_config = settings.sip_config.get_secret_value()
+        if not sip_config.strip():
+            parser.error('CALL_TESTER_SIP_CONFIG must contain a pjsua configuration.')
+
+    routes = tuple((pathlib.Path(config), destination) for config, destination in (args.route or ()))
     for config, destination in routes:
         if not config.is_file():
             parser.error(f"SIP configuration file not found: {config}")
@@ -88,20 +105,10 @@ def main() -> int:
         expect_text = normalize_phrase(expect_text)
         if not expect_text:
             parser.error("--expect-text requires a nonempty phrase.")
-    options = ProbeOptions(
-        routes=routes,
-        timeout=settings.timeout,
-        record_seconds=settings.record_seconds,
-        record_dir=settings.record_dir,
-        record=args.record,
-        live=args.live,
-        require_text=args.require_text,
-        expect_text=expect_text,
-    )
     configure_logging(settings.log_level)
     logger = get_logger()
     model = None
-    if options.live or options.require_text or options.expect_text is not None:
+    if args.live or args.require_text or expect_text is not None:
         try:
             model = load_speech_model(settings.language)
         except ModuleNotFoundError:
@@ -110,8 +117,29 @@ def main() -> int:
             logger.error("Speech model could not load", error=str(error))
             return 2
     try:
-        on_attempt = functools.partial(report_attempt, emit_json=not options.live or args.json)
-        result = asyncio.run(run_probe(options, executable, model, on_attempt))
+        with contextlib.ExitStack() as cleanup:
+            if sip_config is not None:
+                config_file = cleanup.enter_context(
+                    tempfile.NamedTemporaryFile(
+                        mode='w', encoding='utf-8', newline='', suffix='.conf',
+                        delete_on_close=False,
+                    ),
+                )
+                config_file.write(sip_config)
+                config_file.close()
+                routes = ((pathlib.Path(config_file.name), args.destination),)
+            options = ProbeOptions(
+                routes=routes,
+                timeout=settings.timeout,
+                record_seconds=settings.record_seconds,
+                record_dir=settings.record_dir,
+                record=args.record,
+                live=args.live,
+                require_text=args.require_text,
+                expect_text=expect_text,
+            )
+            on_attempt = functools.partial(report_attempt, emit_json=not options.live or args.json)
+            result = asyncio.run(run_probe(options, executable, model, on_attempt))
     except KeyboardInterrupt:
         return 130
     except OSError as exc:

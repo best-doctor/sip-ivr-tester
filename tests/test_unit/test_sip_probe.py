@@ -22,6 +22,10 @@ import wave
 
 config_path = pathlib.Path(sys.argv[1].split('=', 1)[1])
 config = config_path.stem
+if config_path.read_bytes() == b'--username=fixture-user\\n--password=fixture-password\\n':
+    if config_path.stat().st_mode & 0o777 != 0o600:
+        sys.exit(6)
+    config = 'ringing'
 record = '--auto-rec' in sys.argv
 recording = next((arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--rec-file=')), None)
 duration = int(next(arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--duration=')))
@@ -42,7 +46,8 @@ else:
         if not record:
             if input() != 'call hangup_all':
                 sys.exit(5)
-            config_path.with_suffix('.cancelled').touch()
+            if config_path.stem == config:
+                config_path.with_suffix('.cancelled').touch()
             if config == 'race':
                 print('Call 0 state changed to CONFIRMED', flush=True)
             print('Call 0 is DISCONNECTED [reason=487 (Request Terminated)]', flush=True)
@@ -192,3 +197,62 @@ class KaldiRecognizer:
     else:
         assert result.stdout == ""
         assert not record_dir.exists()
+
+
+@pytest.mark.usefixtures('fake_pjsua')
+def test__sip_probe__config_from_environment(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Arrange: передаём тестовый SIP-конфиг с переносами строк через переменную окружения.
+    Act: запускаем пробу с --destination и подставным pjsua.
+    Assert: проверяем успешный дозвон, отсутствие пароля в выводе и удаление файла.
+    """
+    temp_dir = tmp_path / 'configs'
+    temp_dir.mkdir()
+    monkeypatch.setenv('TMPDIR', str(temp_dir))
+    monkeypatch.setenv(
+        'CALL_TESTER_SIP_CONFIG', '--username=fixture-user\n--password=fixture-password\n',
+    )
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), '--destination', DESTINATION],
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {'route': 1, 'outcome': 'ringing', 'sip_code': 180}
+    assert 'fixture-password' not in result.stdout + result.stderr
+    assert list(temp_dir.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ('sip_config', 'message'),
+    [
+        (None, '--destination requires CALL_TESTER_SIP_CONFIG.'),
+        (' \n', 'CALL_TESTER_SIP_CONFIG must contain a pjsua configuration.'),
+    ],
+    ids=['missing-config', 'blank-config'],
+)
+def test__sip_probe__config_from_environment_missing(
+    monkeypatch: pytest.MonkeyPatch, sip_config: str | None, message: str,
+) -> None:
+    """
+    Arrange: оставляем SIP-конфиг пустым или убираем переменную окружения.
+    Act: запускаем CLI с --destination.
+    Assert: проверяем сообщение об ошибке и код завершения.
+    """
+    if sip_config is None:
+        monkeypatch.delenv('CALL_TESTER_SIP_CONFIG', raising=False)
+    else:
+        monkeypatch.setenv('CALL_TESTER_SIP_CONFIG', sip_config)
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), '--destination', DESTINATION],
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+
+    assert result.returncode == 2
+    assert message in result.stderr
+    assert result.stdout == ''

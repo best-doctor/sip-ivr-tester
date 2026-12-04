@@ -36,6 +36,17 @@ pdm run probe \
 
 By default the probe cancels as soon as it receives SIP `180 Ringing`. The result is `ringing`, or `answered_before_cancel` if the remote side answers first. Both count as a successful reachability check. Your provider may bill a call that answers.
 
+### Load SIP configuration from the environment
+
+Set `CALL_TESTER_SIP_CONFIG` to the complete multiline `pjsua` configuration. With this source, pass the SIP URI using `--destination`. The CLI writes a private temporary file for `pjsua` and removes it when the probe ends.
+
+```sh
+docker run --rm -e CALL_TESTER_SIP_CONFIG ghcr.io/best-doctor/sip-ivr-tester:v0.2.0 \
+  scripts/sip_probe.py --destination 'sip:+12025550123@sip.example.org'
+```
+
+Use `--route CONF URI` for configuration files and ordered fallback routes.
+
 ## Watch and verify an IVR
 
 ```sh
@@ -92,7 +103,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
   sip-ivr-tester-stt scripts/transcribe.py /recordings/call.wav
 ```
 
-Unpack Vosk Small models into `models/` when using this bind mount. The image workflow publishes `ghcr.io/best-doctor/sip-ivr-tester` on GitHub Container Registry. Pin the base image with `v0.1.0` or the speech-enabled image with `v0.1.0-stt`. The rolling tags are `latest` and `latest-stt`.
+Unpack Vosk Small models into `models/` when using this bind mount. The image workflow publishes `ghcr.io/best-doctor/sip-ivr-tester` on GitHub Container Registry. Pin the base image with `v0.2.0` or the speech-enabled image with `v0.2.0-stt`. The rolling tags are `latest` and `latest-stt`.
 
 ## Scheduled checks and alerts
 

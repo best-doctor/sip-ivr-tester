@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- Load the pjsua config from `CALL_TESTER_SIP_CONFIG` with `--destination`.
+
 ## 0.1.0
 
 Initial release.
