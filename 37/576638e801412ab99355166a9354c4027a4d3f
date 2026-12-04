@@ -1,0 +1,88 @@
+Dockerfile
+  s_7b909e8adee4d1::t_9f459eb341384e 3
+  s_7b909e8adee4d1::t_27ff77bbef60e8 20
+  s_6b757e070b6986::t_055b9cfea8b98d 1-2,4-19,21-41
+tests/test_unit/test_ivr_text.py
+  s_7b909e8adee4d1::t_87120aeff7f996 1-36
+README.md
+  s_7b909e8adee4d1::t_76240026ff56dc 11,13,17,21,23,28,36,43,70,73,78-79,83,98,102-110,127,132,137,146,148,156,158
+  s_7b909e8adee4d1::t_2df0f1cf0a9873 57
+  s_7b909e8adee4d1::t_aa4945b4f08383 1-10,12,14-16,18-20,22,24-27,29-35,37-42,44-56,58-69,71-72,74-77,80-82,84-97,99-101,111-126,128-131,133-136,138-145,147,149-155,157,159-165
+scripts/live_ivr.py
+  s_7b909e8adee4d1::t_080aea5ad60c38 17-19
+  s_7b909e8adee4d1::t_2613b06989f5fa 1-16,20-73
+.github/workflows/images.yml
+  s_7b909e8adee4d1::t_e48566534dfd6b 39
+  s_7b909e8adee4d1::t_76240026ff56dc 36
+  s_7b909e8adee4d1::t_fc5b5f3a1cc420 1-35,37-38,40-53
+scripts/sip_probe.py
+  s_7b909e8adee4d1::t_080aea5ad60c38 132,148,164-289,291,295-296,298,307,348
+  s_7b909e8adee4d1::t_4d56983354a8a0 1-131,133-147,149-163,290,292-294,297,299-306,308-347,349-361
+scripts/transcribe.py
+  s_7b909e8adee4d1::t_2df0f1cf0a9873 5,30-35,39
+  s_7b909e8adee4d1::t_080aea5ad60c38 19-22,38,40
+  s_7b909e8adee4d1::t_4ab18d4e4c53a2 1-4,6-18,23-29,36-37,41-85
+scripts/settings.py
+  s_7b909e8adee4d1::t_080aea5ad60c38 25-27
+  s_7b909e8adee4d1::t_4c939185875f18 1-24,28-36
+.dockerignore
+  s_7b909e8adee4d1::t_5ffc837b7c7651 1-8
+LICENSE
+  s_7b909e8adee4d1::t_a4a03e877804ad 1-21
+Makefile
+  s_e0720fed317072::t_22c7fe54d3b193 1-15
+config/provider.example.conf
+  s_e0720fed317072::t_2768db07f0a688 1-6
+pdm.lock
+  s_7b909e8adee4d1::t_37eae6081833b0 1-438
+pyproject.toml
+  s_7b909e8adee4d1::t_88fa9b7fc8add1 1-26
+scripts/cli_logging.py
+  s_7b909e8adee4d1::t_cbaa8f88021e06 1-21
+tests/test_unit/test_sip_probe.py
+  s_e0720fed317072::t_45430c17603efe 1-132
+.gitignore
+  s_aac511070736ff::t_9aa574109325c4 1-13
+scripts/probe_metrics.py
+  s_aac511070736ff::t_ff43663bb69a30 1-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "37576638e801412ab99355166a9354c4027a4d3f",
+  "prompts": {},
+  "sessions": {
+    "s_6b757e070b6986": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22c3b-ff31-78a0-83ee-7ec18c3d5897",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    },
+    "s_7b909e8adee4d1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24077-dfda-70e1-8da2-533eb684f99e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    },
+    "s_aac511070736ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a24077-dfda-70e1-8da2-533eb684f99e",
+        "model": "unknown"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    },
+    "s_e0720fed317072": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23c77-6686-7020-839a-dd0908a0e497",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    }
+  }
+}
