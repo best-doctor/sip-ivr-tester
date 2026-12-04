@@ -1,0 +1,21 @@
+README.md
+  s_7b909e8adee4d1::t_159e685605d4ee 90
+docs/alerting-flow.svg
+  s_7b909e8adee4d1::t_159e685605d4ee 1-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0b24e8babce47f421426b028f1a48d4b7b7f6f16",
+  "prompts": {},
+  "sessions": {
+    "s_7b909e8adee4d1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24077-dfda-70e1-8da2-533eb684f99e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    }
+  }
+}
