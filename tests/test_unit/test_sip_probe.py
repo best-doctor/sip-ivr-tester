@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import wave
+
+import pytest
+
+SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "sip_probe.py"
+DESTINATION = "sip:+79990000000@sip.example.org"
+
+
+@pytest.mark.parametrize(
+    ("record", "first", "second", "expected", "exit_code"),
+    [
+        (True, "answered", "busy", [("answered", None)], 0),
+        (True, "busy", "answered", [("call_failed", 486), ("answered", None)], 0),
+        (True, "forbidden", "busy", [("registration_failed", 403), ("call_failed", 486)], 1),
+        (True, "ringing", "answered", [("call_timeout", None), ("answered", None)], 0),
+        (True, "no-audio", "answered", [("recording_failed", None), ("answered", None)], 0),
+        (False, "ringing", "busy", [("ringing", 180)], 0),
+        (False, "busy", "ringing", [("call_failed", 486), ("ringing", 180)], 0),
+        (False, "answered", "busy", [("answered_before_cancel", 200)], 0),
+        (False, "race", "busy", [("answered_before_cancel", 200)], 0),
+    ],
+)
+def test__sip_probe__ordered_routes(
+    tmp_path: pathlib.Path,
+    record: bool,
+    first: str,
+    second: str,
+    expected: list[tuple[str, int | None]],
+    exit_code: int,
+) -> None:
+    """
+    Arrange: подставляем консольный клиент и два маршрута с заданными ответами.
+    Act: запускаем утилиту через её обычную команду.
+    Assert: проверяем порядок попыток, исходы, SIP-коды и код выхода.
+    """
+    client = tmp_path / "pjsua"
+    client.write_text(f"#!{sys.executable}\n" """import pathlib
+import sys
+import wave
+
+config_path = pathlib.Path(sys.argv[1].split('=', 1)[1])
+config = config_path.stem
+record = '--auto-rec' in sys.argv
+recording = next((arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--rec-file=')), None)
+if record != bool(recording) or f'--duration={10 if record else 1}' not in sys.argv:
+    sys.exit(2)
+if config == 'forbidden':
+    print('SIP registration failed, status=403 (Forbidden)', flush=True)
+else:
+    print('registration success, status=200 (OK)', flush=True)
+    if not input().startswith('call new sip:'):
+        sys.exit(3)
+    if config in ('answered', 'no-audio'):
+        print('Call 0 state changed to CONFIRMED', flush=True)
+        print('Call 0 is DISCONNECTED [reason=200 (OK)]', flush=True)
+    elif config in ('ringing', 'race'):
+        print('Call 0 state changed to EARLY (183 Session Progress)', flush=True)
+        print('Call 0 state changed to EARLY (180 Ringing)', flush=True)
+        if not record:
+            if input() != 'call hangup_all':
+                sys.exit(5)
+            config_path.with_suffix('.cancelled').touch()
+            if config == 'race':
+                print('Call 0 state changed to CONFIRMED', flush=True)
+            print('Call 0 is DISCONNECTED [reason=487 (Request Terminated)]', flush=True)
+    else:
+        print('Call 0 is DISCONNECTED [reason=486 (Busy Here)]', flush=True)
+if input() != 'shutdown':
+    sys.exit(4)
+if config == 'answered' and record:
+    with wave.open(recording, 'wb') as audio:
+        audio.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
+        audio.writeframes(bytes([1, 0]) * 80000)
+""")
+    client.chmod(0o700)
+    first_config = tmp_path / f"{first}.conf"
+    second_config = tmp_path / f"{second}.conf"
+    first_config.touch()
+    second_config.touch()
+    record_dir = tmp_path / "recordings"
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            *(["--record"] if record else []),
+            "--timeout",
+            "5",
+            "--record-dir",
+            str(record_dir),
+            "--route",
+            str(first_config),
+            DESTINATION,
+            "--route",
+            str(second_config),
+            DESTINATION,
+        ],
+        env=os.environ | {"PATH": f'{tmp_path}{os.pathsep}{os.environ["PATH"]}'},
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+
+    assert result.returncode == exit_code, result.stderr
+    outcomes = [json.loads(line) for line in result.stdout.splitlines()]
+    recordings = [item.pop("recording") for item in outcomes if "recording" in item]
+    assert outcomes == [
+        {"route": index, "outcome": outcome, "sip_code": code}
+        for index, (outcome, code) in enumerate(expected, start=1)
+    ]
+    if record:
+        assert sorted(record_dir.iterdir()) == sorted(map(pathlib.Path, recordings))
+    else:
+        assert not record_dir.exists()
+        attempted_configs = (first_config, second_config)[: len(outcomes)]
+        assert sorted(tmp_path.glob("*.cancelled")) == sorted(
+            config.with_suffix(".cancelled")
+            for config in attempted_configs
+            if config.stem in {"ringing", "race"}
+        )
+    assert len(recordings) == int(record and exit_code == 0)
+    for recording in recordings:
+        with wave.open(recording, "rb") as audio:
+            assert audio.getnframes() == 10 * audio.getframerate()

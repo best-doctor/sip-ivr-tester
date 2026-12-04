@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!pyproject.toml
+!pdm.lock
+!README.md
+!LICENSE
+!scripts/
+!scripts/*.py

@@ -1,0 +1,13 @@
+.venv/
+.venv314/
+__pycache__/
+.pytest_cache/
+.pdm-python
+.DS_Store
+/.idea/
+/reports/
+/research_notes/
+/recordings/
+/models/
+/config/*.conf
+!/config/provider.example.conf
