@@ -113,7 +113,7 @@ async def run_probe(
     """Проверить маршруты по порядку и передать результат каждой попытки."""
     check_text = options.require_text or options.expect_text is not None
     if (options.live or check_text) and model is None:
-        raise ValueError("Для распознавания речи требуется загруженная модель.")
+        raise ValueError("Speech recognition requires a loaded model.")
 
     logger = get_logger()
     dial_success = False

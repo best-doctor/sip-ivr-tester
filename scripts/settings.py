@@ -26,7 +26,7 @@ class Settings(BaseSettings):
         has_username = bool(self.pushgateway_username)
         has_password = bool(self.pushgateway_password)
         if self.pushgateway_url and has_username != has_password:
-            raise ValueError('Для Pushgateway укажите одновременно логин и пароль.')
+            raise ValueError('Set both the Pushgateway username and password.')
         return self
 
 

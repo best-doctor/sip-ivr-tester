@@ -73,7 +73,7 @@ def test__run_probe__rejects_missing_speech_model(
     )
     monkeypatch.setattr(probe, 'call_via_pjsua', lambda *_, **__: pytest.fail('Начался SIP-вызов.'))
 
-    with pytest.raises(ValueError, match='требуется загруженная модель'):
+    with pytest.raises(ValueError, match='Speech recognition requires a loaded model'):
         asyncio.run(
             probe.run_probe(options, 'pjsua', None, lambda *_: pytest.fail('Получен отчёт о попытке.'))
         )

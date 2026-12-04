@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="466" viewBox="0 0 760 466" role="img" aria-labelledby="title description">
-  <title id="title">Контрольный дозвон и доставка алертов</title>
-  <desc id="description">Планировщик запускает SIP-проверку. Результат поступает в Pushgateway. Prometheus опрашивает Pushgateway, проверяет правила и отправляет активный алерт в Alertmanager.</desc>
+  <title id="title">Scheduled SIP checks and alert delivery</title>
+  <desc id="description">A scheduler starts the SIP probe. The probe sends its result to Pushgateway. Prometheus scrapes Pushgateway, evaluates alert rules, and sends firing alerts to Alertmanager.</desc>
   <defs>
     <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto-start-reverse" markerUnits="userSpaceOnUse">
       <path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/>
@@ -27,21 +27,21 @@
   </g>
 
   <g font-family="system-ui, sans-serif" font-size="16" font-weight="600" text-anchor="middle" fill="#0f172a">
-    <text x="475" y="54">Планировщик</text>
-    <text x="475" y="146">sip-ivr-tester · SIP и проверка IVR</text>
-    <text x="122" y="136">Провайдер SIP</text>
-    <text x="122" y="156">и проверяемый номер</text>
+    <text x="475" y="54">Scheduler</text>
+    <text x="475" y="146">sip-ivr-tester · SIP and IVR check</text>
+    <text x="122" y="136">SIP provider</text>
+    <text x="122" y="156">and destination</text>
     <text x="475" y="238">Pushgateway</text>
-    <text x="475" y="330">Prometheus · правила алертов</text>
+    <text x="475" y="330">Prometheus · alert rules</text>
     <text x="475" y="422">Alertmanager</text>
   </g>
 
   <g font-family="system-ui, sans-serif" font-size="13" fill="#475569">
-    <text x="489" y="99">Запускает разовую команду</text>
-    <text x="489" y="191">Передаёт результат и время проверки</text>
-    <text x="489" y="283">Prometheus опрашивает /metrics</text>
-    <text x="489" y="375">Активный алерт</text>
-    <text x="275" y="129" text-anchor="middle">SIP-вызов</text>
-    <text x="275" y="158" text-anchor="middle">и ответ</text>
+    <text x="489" y="99">Runs a one-shot check</text>
+    <text x="489" y="191">Pushes results and completion time</text>
+    <text x="489" y="283">Prometheus scrapes /metrics</text>
+    <text x="489" y="375">Firing alerts</text>
+    <text x="275" y="129" text-anchor="middle">SIP call</text>
+    <text x="275" y="158" text-anchor="middle">and response</text>
   </g>
 </svg>

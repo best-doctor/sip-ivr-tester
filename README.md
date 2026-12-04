@@ -1,72 +1,79 @@
 # sip-ivr-tester
 
-Автоматическая проверка голосовых меню IVR реальными SIP-звонками. В терминале
-можно наблюдать подключение и видеть текст приветствия по мере распознавания.
-Для фоновых проверок есть резервные маршруты и метрики Prometheus.
+**Know your phone menu works before your callers find out it’s down.**
 
-## Запуск
+Place real SIP calls, read live transcripts of your phone menus, and alert on broken routes or missing prompts. Run a one-off check from your terminal or schedule the same command with Docker and Prometheus.
 
-Нужны Python 3.14, PDM, установленный `pjsua` в PATH и SIP-учётки с правом исходящих звонков.
+![Demo terminal showing a successful SIP call and a live transcript of the fictional Northstar Support menu](docs/live-terminal.png)
+
+- **Check reachability** with a ring-only probe and optional fallback routes.
+- **Verify your IVR** by detecting speech or matching an expected phrase. Vosk transcribes locally in English or Russian.
+- **Monitor continuously** with separate Prometheus metrics for call reachability and IVR text checks.
+
+## Quick start
+
+You need Python 3.14, PDM, `pjsua` on your `PATH`, and a SIP account permitted to make outbound calls. The [Docker image](#docker) includes `pjsua`.
 
 ```sh
 make install
-```
-
-Скопируйте [шаблон провайдера](config/provider.example.conf) для каждой учётки. Храните заполненные конфиги с правами `600`. Укажите в команде путь к каждому конфигу и номер в формате набора его провайдера.
-
-```sh
-pdm run probe \
-  --route /etc/voip-probe/provider-a.conf 'sip:+79990000000@sip-a.example.org' \
-  --route /etc/voip-probe/provider-b.conf 'sip:+79990000000@sip-b.example.org'
-```
-
-```sh
 umask 077
 cp config/provider.example.conf config/provider.conf
-# Заполните SIP-реквизиты в config/provider.conf перед запуском.
+```
+
+Fill in your SIP credentials in `config/provider.conf` and keep the file private. Replace the example SIP URI with the number you want to check in your provider’s dialing format.
+
+```sh
 pdm run probe --route config/provider.conf 'sip:+12025550123@sip.example.org'
 ```
 
-По умолчанию запись отключена. При SIP `180 Ringing` клиент сразу отменяет вызов и скрипт возвращает `ringing`. Если АТС успела ответить, скрипт завершает вызов с результатом `answered_before_cancel`. Оба результата означают, что маршрут доступен и проверка завершилась с кодом `0`. При автоответе оператор может учесть соединение в детализации.
+Each `--route` takes a `pjsua` config file followed by a destination URI. Repeat it to try alternate routes in order. The probe stops at the first successful check.
 
-Для записи приветствия добавьте `--record`. По умолчанию `pjsua` завершает вызов через 10 секунд после ответа. Лимит задаётся через `--record-seconds`. Если удалённая сторона завершит вызов раньше, запись будет короче. WAV сохраняется в `recordings/`, путь есть в поле `recording` результата. Каталог можно задать через `--record-dir`. Если звонок принят, но файл не содержит аудиоданных, утилита сообщает `recording_failed` и пробует следующий маршрут.
+```sh
+pdm run probe \
+  --route /etc/voip-probe/provider-a.conf 'sip:+12025550123@sip-a.example.org' \
+  --route /etc/voip-probe/provider-b.conf 'sip:+12025550123@sip-b.example.org'
+```
 
-## Проверка текста IVR и распознавание записей
+By default the probe cancels as soon as it receives SIP `180 Ringing`. The result is `ringing`, or `answered_before_cancel` if the remote side answers first. Both count as a successful reachability check. Your provider may bill a call that answers.
+
+## Watch and verify an IVR
 
 ```sh
 pdm install -G stt
-pdm run probe --live --record-seconds 45 --route config/provider.conf 'sip:+12025550123@sip.example.org'
-pdm run probe --require-text --route config/provider.conf 'sip:+12025550123@sip.example.org'
-pdm run probe --language en --expect-text 'welcome to support' \
+pdm run probe --live --language en --record-seconds 45 \
   --route config/provider.conf 'sip:+12025550123@sip.example.org'
-pdm run transcribe recordings/call.wav
 ```
 
-`--live` показывает SIP-этапы и обновляет промежуточный текст в терминале до окончания вызова.
-Звук поступает локальному Vosk из временного WAV по мере записи. Добавьте `--record`, чтобы сохранить WAV.
-Итог live-проверки выводится в журнал. Для строки JSON в stdout добавьте `--json`.
+`--live` displays the SIP stages and updates the transcript while the call is in progress. Vosk reads audio from a temporary WAV file as `pjsua` writes it. To keep the recording, add `--record`. To also emit a JSON result, add `--json`. The screenshot above uses a fictional IVR menu.
 
-`--require-text` требует, чтобы в записи распозналось хотя бы одно слово.
-`--expect-text` ищет целую фразу, игнорируя регистр, пунктуацию и отличие `е` от `ё`.
-Оба флага включают захват звука. Если текста нет, результат `text_missing`, если фраза отличается —
-`text_mismatch`. В обычном режиме файл сохраняется для разбора. В live-режиме файл сохраняется
-при явном `--record`. При наличии резервного маршрута утилита попробует следующий.
+| Flag | Check |
+| --- | --- |
+| `--require-text` | Require at least one recognized word. |
+| `--expect-text "welcome to northstar support"` | Require the expected phrase. Matching ignores case, punctuation, and the difference between `е` and `ё`. |
 
-По умолчанию используется русская модель Vosk Small (`--language ru`). Vosk скачивает
-модель при первом запуске для выбранного языка, затем распознаёт аудио локально.
-Команда принимает монофонический PCM WAV с глубиной 16 бит и выводит текст в stdout.
-Распакованные модели можно положить в `models/` или указать их каталог в `VOSK_MODEL_PATH`.
+Both flags capture audio. The result is `text_missing` when nothing is recognized or `text_mismatch` when the expected phrase is absent. Outside live mode, the recording is kept for review. If another route is configured, the probe tries it after a failed text check.
 
-## Настройки и логи
+Use `--record` to save the greeting without running speech recognition. Recording starts after the call answers and stops at the `--record-seconds` limit (10 seconds by default) or when the remote side hangs up. WAV files are saved in `recordings/` by default. Override the directory with `--record-dir` and find the final path in the `recording` result field. A recording with no audio data returns `recording_failed`.
 
-`CALL_TESTER_TIMEOUT` задаёт тайм-аут каждого SIP-этапа (30 секунд),
-`CALL_TESTER_RECORD_SECONDS` — лимит записи после ответа (10 секунд),
-`CALL_TESTER_RECORD_DIR` — каталог записей (`recordings`),
-`CALL_TESTER_LANGUAGE` — язык распознавания (`ru` или `en`, по умолчанию `ru`).
-Аргументы командной строки имеют приоритет над переменными окружения.
-`CALL_TESTER_LOG_LEVEL` задаёт уровень логов (`INFO` по умолчанию).
-Логи идут в stderr и подсвечиваются в терминале. Обычный `probe` и `probe --live --json`
-пишут результат в stdout в формате JSON. Команда `transcribe` пишет распознанный текст в stdout.
+You can also transcribe an existing mono 16-bit PCM WAV file.
+
+```sh
+pdm run transcribe --language en recordings/call.wav
+```
+
+The default language is Russian (`ru`). Vosk downloads the corresponding Small model on first use and then transcribes locally. To preload models, put the unpacked directories in `models/` or point `VOSK_MODEL_PATH` to their parent directory.
+
+## Configuration and output
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `CALL_TESTER_TIMEOUT` | `30` | SIP stage timeout in seconds. |
+| `CALL_TESTER_RECORD_SECONDS` | `10` | Maximum recording time after answer, in seconds. |
+| `CALL_TESTER_RECORD_DIR` | `recordings` | Recording directory. |
+| `CALL_TESTER_LANGUAGE` | `ru` | Speech recognition language, `ru` or `en`. |
+| `CALL_TESTER_LOG_LEVEL` | `INFO` | Minimum log level. |
+
+CLI arguments override environment settings. Logs go to stderr, with color in interactive terminals. Set `NO_COLOR` to disable color. `probe` writes a JSON result per attempted route to stdout. Live mode emits JSON only with `--json`. `transcribe` writes plain text to stdout.
 
 ## Docker
 
@@ -75,27 +82,23 @@ docker build -t sip-ivr-tester .
 docker run --rm sip-ivr-tester
 ```
 
-Образ включает `pjsua` и клиент Pushgateway. Для образа с распознаванием укажите
-`docker build --build-arg WITH_STT=1 -t sip-ivr-tester-stt .`. Для распознавания записи:
+The base image includes `pjsua` and the Prometheus client. To build with optional speech recognition, pass `WITH_STT=1`.
 
 ```sh
+docker build --build-arg WITH_STT=1 -t sip-ivr-tester-stt .
 docker run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD/recordings:/recordings:ro" \
   -v "$PWD/models:/models:ro" -e VOSK_MODEL_PATH=/models \
   sip-ivr-tester-stt scripts/transcribe.py /recordings/call.wav
 ```
 
-В `models/` должны лежать распакованные каталоги моделей Vosk Small. При публикации образов
-в GHCR базовый вариант получает тег `latest`, а вариант с распознаванием — `latest-stt`.
+Unpack Vosk Small models into `models/` when using this bind mount. The image workflow publishes `ghcr.io/best-doctor/sip-ivr-tester` on GitHub Container Registry. Pin the base image with `v0.1.0` or the speech-enabled image with `v0.1.0-stt`. The rolling tags are `latest` and `latest-stt`.
 
-## Проверки по расписанию и алерты
+## Scheduled checks and alerts
 
-![Планировщик запускает sip-ivr-tester. Результат SIP-проверки передаётся через Pushgateway и Prometheus в Alertmanager.](docs/alerting-flow.svg)
+![A scheduler runs the SIP probe. The result goes to Pushgateway. Prometheus scrapes the metrics and routes alerts through Alertmanager.](docs/alerting-flow.svg)
 
-Планировщик запускает ту же команду `probe` с SIP-конфигом и URI назначения. Для проверки IVR
-передайте `--require-text` или `--expect-text` и используйте образ с распознаванием.
-Подключите Pushgateway параметром `--pushgateway-url` или переменной окружения.
-Пример разовой проверки в контейнере:
+Schedule the same `probe` command with your SIP config and destination. Use the speech-enabled image with `--require-text` or `--expect-text` when you want to verify the IVR greeting. Install the `metrics` extra (`pdm install -G metrics`) when running outside Docker.
 
 ```sh
 docker run --rm --user "$(id -u):$(id -g)" \
@@ -104,57 +107,52 @@ docker run --rm --user "$(id -u):$(id -g)" \
   sip-ivr-tester scripts/sip_probe.py --route /run/sip.conf 'sip:+12025550123@sip.example.org'
 ```
 
-| Переменная | Значение |
+| Environment variable | Purpose |
 | --- | --- |
-| `CALL_TESTER_PUSHGATEWAY_URL` | URL Pushgateway, доступный из окружения запуска. |
-| `CALL_TESTER_METRICS_CHECK` | Стабильное имя проверки, например `ivr-main`. Для разных проверок задайте разные имена. |
-| `CALL_TESTER_PUSHGATEWAY_USERNAME`, `CALL_TESTER_PUSHGATEWAY_PASSWORD` | Опциональные реквизиты HTTP Basic Auth для Pushgateway. |
+| `CALL_TESTER_PUSHGATEWAY_URL` | Pushgateway URL. You can also pass `--pushgateway-url`. |
+| `CALL_TESTER_METRICS_CHECK` | Stable name such as `ivr-main`. Use a distinct name for each check. |
+| `CALL_TESTER_PUSHGATEWAY_USERNAME`, `CALL_TESTER_PUSHGATEWAY_PASSWORD` | Optional HTTP Basic Authentication credentials. Supply both together. |
 
-Для локальной установки клиента используйте `pdm install -G metrics`. Утилита публикует
-результат и при неудачной проверке. Коды выхода: `0` — успех, `1` — проверка провалена
-на всех маршрутах, `2` — ошибка запуска или отправки метрик.
+The probe pushes metrics even when a completed check fails. It exits with `0` on success, `1` if all routes fail the check, or `2` on a setup, runtime, or metrics delivery error.
 
-В Prometheus настройте опрос Pushgateway с `honor_labels: true`. Для расписания раз в минуту
-можно использовать такие выражения алертов, подставив своё имя проверки:
+Configure the Prometheus scrape job with `honor_labels: true`. Replace `ivr-main` in these expressions with your check name.
+
+**Call reachability failed**
 
 ```promql
 call_tester_dial_success{job="call-tester", check="ivr-main"} == 0
 ```
+
+**The number is reachable, but the IVR text check failed**
 
 ```promql
 call_tester_ivr_success{job="call-tester", check="ivr-main"} == 0
 and on (job, check) call_tester_dial_success{job="call-tester", check="ivr-main"} == 1
 ```
 
+**The scheduled probe stopped reporting**
+
 ```promql
 (time() - call_tester_probe_last_completed_timestamp_seconds{job="call-tester", check="ivr-main"} > 180)
 or absent(call_tester_probe_last_completed_timestamp_seconds{job="call-tester", check="ivr-main"})
 ```
 
-Первый алерт показывает сбой дозвона, второй — сбой проверки IVR при доступном номере.
-Метрика `call_tester_ivr_success` появляется только при проверке текста. Третий алерт
-срабатывает, если три минуты не было свежего результата или метрика отсутствует.
-Для `absent` можно задать период ожидания через `for`.
+`call_tester_ivr_success` is emitted only when a text check is requested. The final example allows three minutes between results for a probe scheduled once per minute. Adjust this threshold to your schedule and use `for` to allow for an initial grace period.
 
-## Тесты
+## Development
 
 ```sh
 make check
 ```
 
-Тесты используют имитацию консольного клиента и выполняются без SIP-учёток.
-
-`make test` запускает только тесты. `make check` также проверяет актуальность `pdm.lock`.
-
-Звонок можно запустить через Makefile:
+`make test` runs the tests with a simulated SIP client and needs no SIP credentials. `make check` also verifies `pdm.lock`. To run a real check through Make, pass arguments with `ARGS`.
 
 ```sh
 make probe ARGS="--route config/provider.conf 'sip:+12025550123@sip.example.org'"
 ```
 
-## Лицензия
+Release notes are available in the [changelog](CHANGELOG.md).
 
-Код проекта распространяется по [MIT](LICENSE). Образ также содержит `pjsua`
-из [PJSIP](https://github.com/pjsip/pjproject), распространяемый по GNU GPL 2.0 или более
-поздней версии. Соответствующий архив исходников лежит в образе по пути
-`/usr/share/sip-ivr-tester/pjproject-source.tar.gz`.
+## License
+
+This project is licensed under the [MIT License](LICENSE). The Docker image includes `pjsua` from [PJSIP](https://github.com/pjsip/pjproject), distributed under GNU GPL version 2 or later. The corresponding source archive is available in the image at `/usr/share/sip-ivr-tester/pjproject-source.tar.gz`.

@@ -35,9 +35,7 @@ def load_speech_model(language: str) -> Model:
         return Model(model_name=model_name)
     except Exception as error:
         # Vosk поднимает базовый Exception при ошибке создания модели.
-        raise RuntimeError(
-            f'Не удалось загрузить модель {model_name}: {error}'
-        ) from error
+        raise RuntimeError(f'Could not load model {model_name}: {error}') from error
 
 
 def transcribe_wav(audio_path: pathlib.Path, model: Model) -> str:
@@ -46,7 +44,7 @@ def transcribe_wav(audio_path: pathlib.Path, model: Model) -> str:
 
     with wave.open(str(audio_path), 'rb') as audio:
         if audio.getnchannels() != 1 or audio.getsampwidth() != 2 or audio.getcomptype() != 'NONE':
-            raise ValueError('Ожидается монофонический WAV в формате PCM 16 бит.')
+            raise ValueError('Expected a mono 16-bit PCM WAV file.')
 
         recognizer = KaldiRecognizer(model, audio.getframerate())
         segments = []
@@ -59,9 +57,9 @@ def transcribe_wav(audio_path: pathlib.Path, model: Model) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description='Распознать WAV локально через Vosk.')
-    parser.add_argument('audio', type=pathlib.Path, help='Путь к WAV-файлу.')
-    parser.add_argument('--language', choices=MODEL_NAMES, help='Язык речи (по умолчанию ru).')
+    parser = argparse.ArgumentParser(description='Transcribe a WAV file locally with Vosk.')
+    parser.add_argument('audio', type=pathlib.Path, help='Path to a WAV file.')
+    parser.add_argument('--language', choices=MODEL_NAMES, help='Recognition language (default: ru).')
     args = parser.parse_args()
     settings = load_settings(parser, language=args.language)
     configure_logging(settings.log_level)
@@ -71,9 +69,9 @@ def main() -> None:
     try:
         text = transcribe_wav(args.audio, load_speech_model(settings.language))
     except ModuleNotFoundError as error:
-        parser.exit(1, f'Не загружена зависимость {error.name}. Выполните pdm install -G stt.\n')
+        parser.exit(1, f'Missing dependency {error.name}. Run pdm install -G stt.\n')
     except (OSError, EOFError, ValueError, RuntimeError, wave.Error) as error:
-        parser.exit(1, f'Ошибка распознавания: {error}\n')
+        parser.exit(1, f'Transcription failed: {error}\n')
     print(text)
     if text:
         logger.info('Transcription completed')

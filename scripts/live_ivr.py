@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import pathlib
 import shutil
@@ -24,8 +25,8 @@ async def show_live_transcript(
 
     segments = []
     partial = ''
-    interactive = sys.stderr.isatty()
     logger = get_logger()
+    interactive = sys.stderr.isatty() and logger.is_enabled_for(logging.INFO)
     with recording.open('rb') as audio:
         # pjsua заполняет длины RIFF и data только при закрытии записи.
         riff, _, wav, fmt, fmt_size, codec, channels, rate, _, _, bits, data, _ = (
@@ -34,7 +35,7 @@ async def show_live_transcript(
         if (riff, wav, fmt, fmt_size, codec, channels, bits, data) != (
             b'RIFF', b'WAVE', b'fmt ', 16, 1, 1, 16, b'data',
         ):
-            raise ValueError('Формат потока pjsua отличается от mono PCM 16 бит.')
+            raise ValueError('Expected a mono 16-bit PCM stream from pjsua.')
         recognizer = KaldiRecognizer(model, rate)
         try:
             while True:
@@ -58,7 +59,8 @@ async def show_live_transcript(
                         width = max(1, shutil.get_terminal_size().columns - 8)
                         color = '\033[36m' if 'NO_COLOR' not in os.environ else ''
                         reset = '\033[0m' if color else ''
-                        sys.stderr.write(f'\r\033[2K{color}IVR › {text[-width:]}{reset}')
+                        line = f'{color}IVR › {text[-width:]}{reset}' if text else ''
+                        sys.stderr.write(f'\r\033[2K{line}')
                         sys.stderr.flush()
                         partial = text
         finally:

@@ -36,35 +36,36 @@ def report_attempt(report: RouteReport, succeeded: bool, *, emit_json: bool) -> 
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Check SIP reachability and IVR prompts.")
     parser.add_argument(
-        "--route", nargs=2, action="append", required=True, metavar=("CONF", "URI")
+        "--route", nargs=2, action="append", required=True, metavar=("CONF", "URI"),
+        help="pjsua config and destination SIP URI. Repeat for fallback routes.",
     )
     parser.add_argument(
-        "--record", action="store_true", help="Дождаться ответа и сохранить запись в WAV."
+        "--record", action="store_true", help="Wait for an answer and save the audio as a WAV file."
     )
     text_check = parser.add_mutually_exclusive_group()
-    text_check.add_argument("--require-text", action="store_true", help="Проверить наличие речи.")
-    text_check.add_argument("--expect-text", help="Проверить наличие фразы в распознанной речи.")
+    text_check.add_argument("--require-text", action="store_true", help="Require recognized speech.")
+    text_check.add_argument("--expect-text", help="Require this phrase in the recognized speech.")
     parser.add_argument(
-        "--live", action="store_true", help="Показать этапы звонка и текст IVR в терминале."
+        "--live", action="store_true", help="Show call progress and the IVR transcript in your terminal."
     )
     parser.add_argument(
-        "--json", action="store_true", help="Вывести результаты JSON и в live-режиме."
+        "--json", action="store_true", help="Emit JSON results in live mode as well."
     )
-    parser.add_argument("--language", choices=MODEL_NAMES, help="Язык речи (по умолчанию ru).")
+    parser.add_argument("--language", choices=MODEL_NAMES, help="Recognition language (default: ru).")
     parser.add_argument(
         "--record-dir",
         type=pathlib.Path,
-        help="Каталог для WAV-записей в режиме --record.",
+        help="Directory for saved WAV recordings.",
     )
     parser.add_argument(
-        "--timeout", type=int, help="Тайм-аут каждого этапа в секундах (по умолчанию 30)."
+        "--timeout", type=int, help="Timeout per SIP stage in seconds (default: 30)."
     )
     parser.add_argument(
-        "--record-seconds", type=int, help="Лимит записи после ответа в секундах (по умолчанию 10)."
+        "--record-seconds", type=int, help="Recording limit after answer in seconds (default: 10)."
     )
-    parser.add_argument("--pushgateway-url", help="Отправить результат проверки в Pushgateway.")
+    parser.add_argument("--pushgateway-url", help="Push probe metrics to this Pushgateway URL.")
     args = parser.parse_args()
     settings = load_settings(
         parser,
@@ -77,16 +78,16 @@ def main() -> int:
     routes = tuple((pathlib.Path(config), destination) for config, destination in args.route)
     for config, destination in routes:
         if not config.is_file():
-            parser.error(f"Файл конфигурации не найден: {config}")
+            parser.error(f"SIP configuration file not found: {config}")
         if not DESTINATION.fullmatch(destination):
-            parser.error("Укажите SIP URI с публичным номером для каждого маршрута")
+            parser.error("Provide a SIP URI with a public phone number for each route.")
     if (executable := shutil.which("pjsua")) is None:
-        parser.error("Команда pjsua не найдена в PATH")
+        parser.error("pjsua was not found on PATH.")
     expect_text = args.expect_text
     if expect_text is not None:
         expect_text = normalize_phrase(expect_text)
         if not expect_text:
-            parser.error("Укажите непустую фразу для --expect-text.")
+            parser.error("--expect-text requires a nonempty phrase.")
     options = ProbeOptions(
         routes=routes,
         timeout=settings.timeout,
@@ -104,7 +105,7 @@ def main() -> int:
         try:
             model = load_speech_model(settings.language)
         except ModuleNotFoundError:
-            parser.exit(2, "Для распознавания речи выполните pdm install -G stt.\n")
+            parser.exit(2, "Install speech recognition with pdm install -G stt.\n")
         except (OSError, ValueError, RuntimeError) as error:
             logger.error("Speech model could not load", error=str(error))
             return 2
@@ -128,7 +129,7 @@ def main() -> int:
         except ModuleNotFoundError as error:
             if error.name != "prometheus_client":
                 raise
-            parser.exit(2, "Для отправки метрик выполните pdm install -G metrics.\n")
+            parser.exit(2, "Install metrics support with pdm install -G metrics.\n")
         except OSError as error:
             logger.error("Metrics push failed", error=type(error).__name__)
             return 2
