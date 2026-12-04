@@ -1,0 +1,39 @@
+README.md
+  s_aac511070736ff::t_f552442eb63778 39-40,42-47,49
+  s_7b909e8adee4d1::t_9dea551832b3cb 41,48,106
+scripts/settings.py
+  s_aac511070736ff::t_f552442eb63778 19
+tests/test_unit/test_sip_probe.py
+  s_7b909e8adee4d1::t_b08cd3f0420e3b 49-50,215-217
+  s_aac511070736ff::t_f552442eb63778 25-28,200-214,218-258
+scripts/sip_probe.py
+  s_aac511070736ff::t_f552442eb63778 7,13,42-49,85-95,111,120-142
+CHANGELOG.md
+  s_7b909e8adee4d1::t_6a140830c1a2de 3-6
+pyproject.toml
+  s_7b909e8adee4d1::t_c3b85e85a0f644 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b62dff7f9d58a7ebf8333eb0846c87a2443ac433",
+  "prompts": {},
+  "sessions": {
+    "s_7b909e8adee4d1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24077-dfda-70e1-8da2-533eb684f99e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    },
+    "s_aac511070736ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a24077-dfda-70e1-8da2-533eb684f99e",
+        "model": "unknown"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    }
+  }
+}
