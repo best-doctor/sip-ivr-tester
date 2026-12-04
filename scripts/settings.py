@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix='CALL_TESTER_', hide_input_in_errors=True)
 
     timeout: PositiveInt = 30
+    record_seconds: PositiveInt = 10
     record_dir: pathlib.Path = pathlib.Path('recordings')
     language: typing.Literal['ru', 'en'] = 'ru'
     log_level: typing.Literal['DEBUG', 'INFO', 'WARNING', 'ERROR'] = 'INFO'

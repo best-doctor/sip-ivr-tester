@@ -24,7 +24,6 @@ from transcribe import MODEL_NAMES, load_speech_model, transcribe_wav
 if typing.TYPE_CHECKING:
     from vosk import Model
 
-RECORD_SECONDS = 10
 DESTINATION = re.compile(r"sips?:\+?[0-9]{1,20}@[A-Za-z0-9.-]+(?::[0-9]+)?(?:;transport=\w+)?")
 REGISTRATION = re.compile(rb"registration (success|failed), status=(\d{3})")
 CALL_STATE = re.compile(
@@ -78,14 +77,14 @@ async def wait_for_call_result(
     stdin: asyncio.StreamWriter,
     stdout: asyncio.StreamReader,
     timeout: int,
-    record: bool,
+    record_seconds: int | None,
     live: bool,
 ) -> CallAttempt:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     call = await wait_for_log(stdout, RINGING_OR_CALL_STATE, timeout)
     ringing = call["ringing"] is not None
-    if ringing and not record:
+    if ringing and record_seconds is None:
         stdin.write(b"call hangup_all\n")
         await stdin.drain()
         with contextlib.suppress(TimeoutError, EOFError):
@@ -107,13 +106,13 @@ async def wait_for_call_result(
     if call["sip_code"] is not None:
         return CallAttempt("call_failed", int(call["sip_code"]), dial_success=ringing)
 
-    if not record:
+    if record_seconds is None:
         return CallAttempt("answered_before_cancel", 200, dial_success=True)
 
     if live:
-        get_logger().info("Call answered, listening to IVR")
+        get_logger().info("Call answered, listening to IVR", max_seconds=record_seconds)
     with contextlib.suppress(TimeoutError, EOFError):
-        await wait_for_log(stdout, re.compile(rb"Call \d+ is DISCONNECTED"), RECORD_SECONDS + 5)
+        await wait_for_log(stdout, re.compile(rb"Call \d+ is DISCONNECTED"), record_seconds + 5)
     return CallAttempt("answered", dial_success=True)
 
 
@@ -122,11 +121,13 @@ async def probe(
     config: pathlib.Path,
     destination: str,
     timeout: int,
+    *,
+    record_seconds: int,
     recording: pathlib.Path | None = None,
     live: bool = False,
 ) -> CallAttempt:
     record_options = (
-        ("--auto-rec", f"--rec-file={recording}", f"--duration={RECORD_SECONDS}")
+        ("--auto-rec", f"--rec-file={recording}", f"--duration={record_seconds}")
         if recording is not None
         else ("--duration=1",)
     )
@@ -162,7 +163,9 @@ async def probe(
         stdin.write(f"call new {destination}\n".encode())
         await stdin.drain()
         return await wait_for_call_result(
-            stdin, stdout, timeout, record=recording is not None, live=live
+            stdin, stdout, timeout,
+            record_seconds=record_seconds if recording is not None else None,
+            live=live,
         )
     except TimeoutError:
         return CallAttempt(f"{stage}_timeout")
@@ -186,21 +189,25 @@ async def record_call(
     index: int,
     config: pathlib.Path,
     destination: str,
-    live_model: Model | None,
+    model: Model | None,
+    *,
+    save_recording: bool,
 ) -> CallAttempt:
-    with tempfile.TemporaryDirectory(dir=args.record_dir) as temporary_dir:
+    working_dir = args.record_dir if save_recording else None
+    with tempfile.TemporaryDirectory(dir=working_dir) as temporary_dir:
         recording = pathlib.Path(temporary_dir) / "call.wav"
         transcription = None
         live_task = None
         finished = asyncio.Event()
-        if live_model is not None:
+        if args.live and model is not None:
             # Потоковый распознаватель нужен только в режиме --live.
             from live_ivr import show_live_transcript
 
-            live_task = asyncio.create_task(show_live_transcript(recording, live_model, finished))
+            live_task = asyncio.create_task(show_live_transcript(recording, model, finished))
         try:
             attempt = await probe(
-                executable, config, destination, args.timeout, recording, live=args.live
+                executable, config, destination, args.timeout,
+                record_seconds=args.record_seconds, recording=recording, live=args.live,
             )
         finally:
             if live_task is not None:
@@ -213,10 +220,15 @@ async def record_call(
             return attempt
         if not has_audio(recording):
             return dataclasses.replace(attempt, outcome="recording_failed")
+        attempt = dataclasses.replace(attempt, recording=recording, transcription=transcription)
+        if model is not None and (args.require_text or args.expect_text is not None):
+            attempt = check_ivr_text(attempt, model, args.expect_text)
+        if not save_recording:
+            return dataclasses.replace(attempt, recording=None)
         saved_recording = args.record_dir / f"route-{index}-{uuid.uuid4().hex}.wav"
         recording.chmod(0o600)
         recording.rename(saved_recording)
-        return dataclasses.replace(attempt, recording=saved_recording, transcription=transcription)
+        return dataclasses.replace(attempt, recording=saved_recording)
 
 
 def normalize_phrase(text: str) -> str:
@@ -244,28 +256,30 @@ async def run(args: argparse.Namespace, executable: str, model: Model | None) ->
     logger = get_logger()
     dial_success = False
     check_text = args.require_text or args.expect_text is not None
-    live_model = model if args.live else None
-    if args.record:
+    record_audio = args.record or args.live or check_text
+    save_recording = args.record or (check_text and not args.live)
+    if save_recording:
         args.record_dir.mkdir(parents=True, exist_ok=True)
     for index, (config, destination) in enumerate(args.route, start=1):
-        logger.info("Checking SIP route", route=index, record=args.record)
-        saved_recording = None
-        if args.record:
+        logger.info("Checking SIP route", route=index, save_wav=save_recording)
+        if record_audio:
             attempt = await record_call(
-                args, executable, index, pathlib.Path(config), destination, live_model
+                args, executable, index, pathlib.Path(config), destination, model,
+                save_recording=save_recording,
             )
-            if model is not None and check_text:
-                attempt = check_ivr_text(attempt, model, args.expect_text)
         else:
             attempt = await probe(
-                executable, pathlib.Path(config), destination, args.timeout
+                executable, pathlib.Path(config), destination, args.timeout,
+                record_seconds=args.record_seconds,
             )
         dial_success = dial_success or attempt.dial_success
         result = {"route": index, "outcome": attempt.outcome, "sip_code": attempt.sip_code}
         if attempt.recording is not None:
             result["recording"] = str(attempt.recording)
-        print(json.dumps(result), flush=True)
-        attempt_logger = logger.bind(route=index, outcome=attempt.outcome, sip_code=attempt.sip_code)
+        if not args.live or args.json:
+            print(json.dumps(result), flush=True)
+        log_fields = {key: value for key, value in result.items() if value is not None}
+        attempt_logger = logger.bind(**log_fields)
         if attempt.outcome in {"ringing", "answered_before_cancel", "answered"}:
             attempt_logger.info("Check passed")
             return ProbeResult(0, dial_success, True if check_text else None)
@@ -279,13 +293,16 @@ def main() -> int:
         "--route", nargs=2, action="append", required=True, metavar=("CONF", "URI")
     )
     parser.add_argument(
-        "--record", action="store_true", help="Дождаться ответа и записать до 10 секунд в WAV."
+        "--record", action="store_true", help="Дождаться ответа и сохранить запись в WAV."
     )
     text_check = parser.add_mutually_exclusive_group()
     text_check.add_argument("--require-text", action="store_true", help="Проверить наличие речи.")
     text_check.add_argument("--expect-text", help="Проверить наличие фразы в распознанной речи.")
     parser.add_argument(
         "--live", action="store_true", help="Показать этапы звонка и текст IVR в терминале."
+    )
+    parser.add_argument(
+        "--json", action="store_true", help="Вывести результаты JSON и в live-режиме."
     )
     parser.add_argument("--language", choices=MODEL_NAMES, help="Язык речи (по умолчанию ru).")
     parser.add_argument(
@@ -296,16 +313,21 @@ def main() -> int:
     parser.add_argument(
         "--timeout", type=int, help="Тайм-аут каждого этапа в секундах (по умолчанию 30)."
     )
+    parser.add_argument(
+        "--record-seconds", type=int, help="Лимит записи после ответа в секундах (по умолчанию 10)."
+    )
     parser.add_argument("--pushgateway-url", help="Отправить результат проверки в Pushgateway.")
     args = parser.parse_args()
     settings = load_settings(
         parser,
         timeout=args.timeout,
+        record_seconds=args.record_seconds,
         record_dir=args.record_dir,
         language=args.language,
         pushgateway_url=args.pushgateway_url,
     )
     args.timeout = settings.timeout
+    args.record_seconds = settings.record_seconds
     args.record_dir = settings.record_dir
     for config, destination in args.route:
         if not pathlib.Path(config).is_file():
@@ -322,7 +344,6 @@ def main() -> int:
     logger = get_logger()
     model = None
     if args.live or args.require_text or args.expect_text is not None:
-        args.record = True
         try:
             model = load_speech_model(settings.language)
         except ModuleNotFoundError:

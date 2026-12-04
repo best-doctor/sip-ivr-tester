@@ -13,33 +13,8 @@ SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts" / "sip_probe.py
 DESTINATION = "sip:+79990000000@sip.example.org"
 
 
-@pytest.mark.parametrize(
-    ("record", "first", "second", "expected", "exit_code"),
-    [
-        (True, "answered", "busy", [("answered", None)], 0),
-        (True, "busy", "answered", [("call_failed", 486), ("answered", None)], 0),
-        (True, "forbidden", "busy", [("registration_failed", 403), ("call_failed", 486)], 1),
-        (True, "ringing", "answered", [("call_timeout", None), ("answered", None)], 0),
-        (True, "no-audio", "answered", [("recording_failed", None), ("answered", None)], 0),
-        (False, "ringing", "busy", [("ringing", 180)], 0),
-        (False, "busy", "ringing", [("call_failed", 486), ("ringing", 180)], 0),
-        (False, "answered", "busy", [("answered_before_cancel", 200)], 0),
-        (False, "race", "busy", [("answered_before_cancel", 200)], 0),
-    ],
-)
-def test__sip_probe__ordered_routes(
-    tmp_path: pathlib.Path,
-    record: bool,
-    first: str,
-    second: str,
-    expected: list[tuple[str, int | None]],
-    exit_code: int,
-) -> None:
-    """
-    Arrange: подставляем консольный клиент и два маршрута с заданными ответами.
-    Act: запускаем утилиту через её обычную команду.
-    Assert: проверяем порядок попыток, исходы, SIP-коды и код выхода.
-    """
+@pytest.fixture()
+def fake_pjsua(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
     client = tmp_path / "pjsua"
     client.write_text(f"#!{sys.executable}\n" """import pathlib
 import sys
@@ -49,7 +24,8 @@ config_path = pathlib.Path(sys.argv[1].split('=', 1)[1])
 config = config_path.stem
 record = '--auto-rec' in sys.argv
 recording = next((arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--rec-file=')), None)
-if record != bool(recording) or f'--duration={10 if record else 1}' not in sys.argv:
+duration = int(next(arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--duration=')))
+if record != bool(recording) or (not record and duration != 1):
     sys.exit(2)
 if config == 'forbidden':
     print('SIP registration failed, status=403 (Forbidden)', flush=True)
@@ -77,9 +53,41 @@ if input() != 'shutdown':
 if config == 'answered' and record:
     with wave.open(recording, 'wb') as audio:
         audio.setparams((1, 2, 8000, 0, 'NONE', 'not compressed'))
-        audio.writeframes(bytes([1, 0]) * 80000)
+        audio.writeframes(bytes([1, 0]) * (8000 * duration))
 """)
     client.chmod(0o700)
+    monkeypatch.setenv("PATH", f'{tmp_path}{os.pathsep}{os.environ["PATH"]}')
+    monkeypatch.delenv("CALL_TESTER_RECORD_SECONDS", raising=False)
+
+
+@pytest.mark.usefixtures("fake_pjsua")
+@pytest.mark.parametrize(
+    ("record", "first", "second", "expected", "exit_code"),
+    [
+        (True, "answered", "busy", [("answered", None)], 0),
+        (True, "busy", "answered", [("call_failed", 486), ("answered", None)], 0),
+        (True, "forbidden", "busy", [("registration_failed", 403), ("call_failed", 486)], 1),
+        (True, "ringing", "answered", [("call_timeout", None), ("answered", None)], 0),
+        (True, "no-audio", "answered", [("recording_failed", None), ("answered", None)], 0),
+        (False, "ringing", "busy", [("ringing", 180)], 0),
+        (False, "busy", "ringing", [("call_failed", 486), ("ringing", 180)], 0),
+        (False, "answered", "busy", [("answered_before_cancel", 200)], 0),
+        (False, "race", "busy", [("answered_before_cancel", 200)], 0),
+    ],
+)
+def test__sip_probe__ordered_routes(
+    tmp_path: pathlib.Path,
+    record: bool,
+    first: str,
+    second: str,
+    expected: list[tuple[str, int | None]],
+    exit_code: int,
+) -> None:
+    """
+    Arrange: подставляем консольный клиент и два маршрута с заданными ответами.
+    Act: запускаем утилиту через её обычную команду.
+    Assert: проверяем порядок попыток, исходы, SIP-коды и код выхода.
+    """
     first_config = tmp_path / f"{first}.conf"
     second_config = tmp_path / f"{second}.conf"
     first_config.touch()
@@ -102,7 +110,6 @@ if config == 'answered' and record:
             str(second_config),
             DESTINATION,
         ],
-        env=os.environ | {"PATH": f'{tmp_path}{os.pathsep}{os.environ["PATH"]}'},
         capture_output=True,
         text=True,
         timeout=30,
@@ -130,3 +137,58 @@ if config == 'answered' and record:
     for recording in recordings:
         with wave.open(recording, "rb") as audio:
             assert audio.getnframes() == 10 * audio.getframerate()
+
+
+@pytest.mark.usefixtures("fake_pjsua")
+@pytest.mark.parametrize("flags", [(), ("--require-text",), ("--record", "--json")])
+def test__sip_probe__live_recording_and_output(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, flags: tuple[str, ...],
+) -> None:
+    """
+    Arrange: подставляем ответившую АТС и локальное распознавание приветствия.
+    Act: запускаем live с заданной длительностью и параметрами вывода.
+    Assert: проверяем итоговый лог, условия вывода JSON и сохранения WAV.
+    """
+    (tmp_path / "vosk.py").write_text('''
+def SetLogLevel(level):
+    pass
+
+class Model:
+    def __init__(self, **kwargs):
+        pass
+
+class KaldiRecognizer:
+    def __init__(self, model, rate):
+        pass
+
+    def AcceptWaveform(self, frames):
+        return False
+
+    def FinalResult(self):
+        return '{"text": "добрый день"}'
+''')
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setenv("CALL_TESTER_RECORD_SECONDS", "15")
+    config = tmp_path / "answered.conf"
+    config.touch()
+    record_dir = tmp_path / "recordings"
+
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--live", "--record-seconds", "25",
+         "--record-dir", str(record_dir), "--route", str(config), DESTINATION, *flags],
+        capture_output=True, text=True, timeout=15, check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "добрый день" in result.stderr
+    assert "Check passed" in result.stderr
+    assert "max_seconds=25" in result.stderr
+    if "--record" in flags:
+        recording = pathlib.Path(json.loads(result.stdout)["recording"])
+        assert str(recording) in result.stderr
+        assert list(record_dir.iterdir()) == [recording]
+        with wave.open(str(recording), "rb") as audio:
+            assert audio.getnframes() == 25 * audio.getframerate()
+    else:
+        assert result.stdout == ""
+        assert not record_dir.exists()
