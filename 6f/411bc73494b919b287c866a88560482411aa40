@@ -1,0 +1,21 @@
+Dockerfile
+  s_7b909e8adee4d1::t_53895fc85b0514 28-32
+.github/workflows/images.yml
+  s_7b909e8adee4d1::t_53895fc85b0514 13-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6f411bc73494b919b287c866a88560482411aa40",
+  "prompts": {},
+  "sessions": {
+    "s_7b909e8adee4d1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24077-dfda-70e1-8da2-533eb684f99e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    }
+  }
+}
