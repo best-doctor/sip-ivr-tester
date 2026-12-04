@@ -25,8 +25,11 @@ RUN set -- -G metrics; \
 
 FROM python:3.14-slim-bookworm
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libssl3 libstdc++6 \
+ARG WITH_STT=0
+RUN set -- libssl3 libstdc++6; \
+    if [ "$WITH_STT" = 1 ]; then set -- "$@" libatomic1; fi; \
+    apt-get update \
+    && apt-get install -y --no-install-recommends "$@" \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=sip-builder /usr/local/bin/pjsua /usr/local/bin/pjsua
