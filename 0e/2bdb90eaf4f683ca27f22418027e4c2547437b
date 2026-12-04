@@ -1,0 +1,46 @@
+tests/test_unit/test_ivr_text.py
+  s_7b909e8adee4d1::t_989c92af4fd971 28-32
+  s_7b909e8adee4d1::t_ca0647c61e9058 38,41
+  s_7b909e8adee4d1::t_41326a2ee9b4ad 3,42-81
+scripts/probe_workflow.py
+  s_7b909e8adee4d1::t_41326a2ee9b4ad 114-117
+  s_aac511070736ff::t_2aa72cd6ab7897 17,58,132
+  s_7b909e8adee4d1::t_3e39e522e1cc9e 23-25,37,46,52,59-60,69,72,76-77,79-80,83,99,101,103,107-112,120-121,123-124,137-145
+  s_7b909e8adee4d1::t_ca0647c61e9058 73-75,113,128-129,133-134,146-151
+  s_aac511070736ff::t_2e9b53bba43aab 1-16,18-22,26-36,38-45,47-51,53-57,61-68,70-71,78,81-82,84-98,100,102,104-106,118-119,122,125-127,130-131,135-136
+scripts/sip_client.py
+  s_aac511070736ff::t_2aa72cd6ab7897 1-154
+scripts/probe_models.py
+  s_7b909e8adee4d1::t_c2cd76d3cedf8d 1-55
+scripts/sip_probe.py
+  s_aac511070736ff::t_2e9b53bba43aab 7,17,19
+  s_7b909e8adee4d1::t_989c92af4fd971 16,24-26,28-35,77-79,85-88,90-99,103,112-113
+pdm.lock
+  s_7b909e8adee4d1::t_5a13aadb1773ed 8
+pyproject.toml
+  s_7b909e8adee4d1::t_8f5fa8d860222a 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0e2bdb90eaf4f683ca27f22418027e4c2547437b",
+  "prompts": {},
+  "sessions": {
+    "s_7b909e8adee4d1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24077-dfda-70e1-8da2-533eb684f99e",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    },
+    "s_aac511070736ff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a24077-dfda-70e1-8da2-533eb684f99e",
+        "model": "unknown"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    }
+  }
+}
