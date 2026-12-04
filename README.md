@@ -87,15 +87,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
 
 ## Проверки по расписанию и алерты
 
-```mermaid
-flowchart TD
-    accTitle: Контрольный дозвон и доставка алертов
-    schedule["Планировщик"] -->|Запускает разовую команду| probe["sip-ivr-tester · SIP и проверка IVR"]
-    probe <-->|SIP-вызов и ответ| phone["Провайдер SIP и проверяемый номер"]
-    probe -->|Отправляет результаты и время проверки| gateway["Pushgateway"]
-    gateway <-->|Prometheus опрашивает /metrics| prometheus["Prometheus · правила алертов"]
-    prometheus -->|Активный алерт| alertmanager["Alertmanager"]
-```
+![Планировщик запускает sip-ivr-tester. Результат SIP-проверки передаётся через Pushgateway и Prometheus в Alertmanager.](docs/alerting-flow.svg)
 
 Планировщик запускает ту же команду `probe` с SIP-конфигом и URI назначения. Для проверки IVR
 передайте `--require-text` или `--expect-text` и используйте образ с распознаванием.
