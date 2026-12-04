@@ -5,7 +5,7 @@
 groups = ["default", "metrics", "stt", "test"]
 strategy = []
 lock_version = "4.5.0"
-content_hash = "sha256:910c73b8119d9b805211d6b6bf9f420091c0e7ac1d5c4af30312ea33dfba18e1"
+content_hash = "sha256:89edfef7681eefddca634c57c76952cf83c9ec0c90794098eb0d61acbdd57f34"
 
 [[metadata.targets]]
 requires_python = ">=3.14,<3.15"

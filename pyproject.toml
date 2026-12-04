@@ -5,7 +5,7 @@ description = "Automated SIP and IVR checks with live transcripts, offline speec
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.14,<3.15"
-dependencies = ["structlog==26.1.0", "pydantic-settings==2.16.4"]
+dependencies = ["structlog==26.1.0", "pydantic-settings==2.16.4", "pydantic==2.14.4"]
 
 [project.optional-dependencies]
 stt = [
