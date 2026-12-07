@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Write non-interactive logs as JSONL.
+- Include the exception message and HTTP response details when pushing metrics fails.
+
 ## 0.2.0
 
 - Load the pjsua config from `CALL_TESTER_SIP_CONFIG` with `--destination`.

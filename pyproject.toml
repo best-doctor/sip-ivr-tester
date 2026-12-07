@@ -1,6 +1,6 @@
 [project]
 name = "sip-ivr-tester"
-version = "0.2.0"
+version = "0.2.1"
 description = "Automated SIP and IVR checks with live transcripts, offline speech recognition, and Prometheus alerting"
 readme = "README.md"
 license = "MIT"
