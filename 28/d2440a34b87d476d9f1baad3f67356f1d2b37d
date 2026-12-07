@@ -1,0 +1,29 @@
+scripts/sip_probe.py
+  s_f2f5f0a6be048c::t_30f599ac07d71d 9,15,42,44-50,173
+  s_f2f5f0a6be048c::t_50559f4f67773e 43
+scripts/cli_logging.py
+  s_f2f5f0a6be048c::t_50559f4f67773e 18
+  s_f2f5f0a6be048c::t_30f599ac07d71d 12,19-26,28
+tests/test_unit/test_cli_logging.py
+  s_f2f5f0a6be048c::t_30f599ac07d71d 4-5,8,21,50-95
+tests/test_unit/test_sip_probe.py
+  s_f2f5f0a6be048c::t_50559f4f67773e 190-191
+README.md
+  s_f2f5f0a6be048c::t_30f599ac07d71d 87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "28d2440a34b87d476d9f1baad3f67356f1d2b37d",
+  "prompts": {},
+  "sessions": {
+    "s_f2f5f0a6be048c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a23c77-6686-7020-839a-dd0908a0e497",
+        "model": "unknown"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    }
+  }
+}
