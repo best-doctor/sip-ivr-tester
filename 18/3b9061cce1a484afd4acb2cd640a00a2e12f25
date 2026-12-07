@@ -1,0 +1,18 @@
+CHANGELOG.md
+  h_4a2ab1943fed29 3-7
+README.md
+  h_4a2ab1943fed29 44,106
+pyproject.toml
+  h_4a2ab1943fed29 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "183b9061cce1a484afd4acb2cd640a00a2e12f25",
+  "prompts": {},
+  "humans": {
+    "h_4a2ab1943fed29": {
+      "author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    }
+  }
+}
