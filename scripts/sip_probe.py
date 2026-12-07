@@ -6,11 +6,13 @@ import argparse
 import asyncio
 import contextlib
 import functools
+import http.client
 import json
 import pathlib
 import re
 import shutil
 import tempfile
+import urllib.error
 
 from structlog import get_logger
 
@@ -35,6 +37,15 @@ def report_attempt(report: RouteReport, succeeded: bool, *, emit_json: bool) -> 
         logger.info("Check passed")
     else:
         logger.warning("Check failed")
+
+
+def log_metrics_push_error(error: OSError) -> None:
+    fields: dict[str, object] = {'error_type': type(error).__name__, 'error': str(error)}
+    if isinstance(error, urllib.error.HTTPError):
+        fields['http_status'] = error.code
+        with contextlib.suppress(OSError, http.client.HTTPException), error:
+            fields['response_body'] = error.read(2048).decode(errors='replace')
+    get_logger().error('Metrics push failed', **fields)
 
 
 def main() -> int:
@@ -159,7 +170,7 @@ def main() -> int:
                 raise
             parser.exit(2, "Install metrics support with pdm install -G metrics.\n")
         except OSError as error:
-            logger.error("Metrics push failed", error=type(error).__name__)
+            log_metrics_push_error(error)
             return 2
         logger.info("Metrics pushed", check=settings.metrics_check)
     return result.exit_code

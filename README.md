@@ -84,7 +84,7 @@ The default language is Russian (`ru`). Vosk downloads the corresponding Small m
 | `CALL_TESTER_LANGUAGE` | `ru` | Speech recognition language, `ru` or `en`. |
 | `CALL_TESTER_LOG_LEVEL` | `INFO` | Minimum log level. |
 
-CLI arguments override environment settings. Logs go to stderr, with color in interactive terminals. Set `NO_COLOR` to disable color. `probe` writes a JSON result per attempted route to stdout. Live mode emits JSON only with `--json`. `transcribe` writes plain text to stdout.
+CLI arguments override environment settings. Logs go to stderr as JSONL when redirected, with color in interactive terminals. Pushgateway errors include the exception message and, for HTTP errors, the status and up to 2 KiB of the response body. Set `NO_COLOR` to disable color. `probe` writes a JSON result per attempted route to stdout. Live mode emits JSON only with `--json`. `transcribe` writes plain text to stdout.
 
 ## Docker
 

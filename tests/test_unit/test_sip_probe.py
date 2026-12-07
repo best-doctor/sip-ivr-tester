@@ -187,7 +187,8 @@ class KaldiRecognizer:
     assert result.returncode == 0, result.stderr
     assert "добрый день" in result.stderr
     assert "Check passed" in result.stderr
-    assert "max_seconds=25" in result.stderr
+    events = [json.loads(line) for line in result.stderr.splitlines()]
+    assert any(event.get("max_seconds") == 25 for event in events)
     if "--record" in flags:
         recording = pathlib.Path(json.loads(result.stdout)["recording"])
         assert str(recording) in result.stderr
