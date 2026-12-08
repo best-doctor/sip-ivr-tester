@@ -1,0 +1,41 @@
+tests/test_unit/test_sip_probe.py
+  s_8209f4c871b2ae::t_0db229ba4073e1 34-36,150-179
+  s_8209f4c871b2ae::t_a4ddfc3f2df4a0 180-181
+pyproject.toml
+  s_8209f4c871b2ae::t_a86662b6ae4c0a 3
+scripts/sip_probe.py
+  s_8209f4c871b2ae::t_d79a2f19f1dd77 72-73,122,152
+  s_8209f4c871b2ae::t_add5cdfdcbd63c 71
+scripts/probe_workflow.py
+  s_8209f4c871b2ae::t_d79a2f19f1dd77 61,136
+scripts/probe_models.py
+  s_8209f4c871b2ae::t_d79a2f19f1dd77 33
+scripts/sip_client.py
+  s_8209f4c871b2ae::t_d79a2f19f1dd77 22-30,34,38-39,45-47,52-55,69-70,74,80,91-93,112-115,128,141,157,172,179-181
+README.md
+  s_8209f4c871b2ae::t_a86662b6ae4c0a 44,108
+  s_8209f4c871b2ae::t_d79a2f19f1dd77 60-61
+CHANGELOG.md
+  s_8209f4c871b2ae::t_a86662b6ae4c0a 3-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b7b65fcf8bd4aca5d1cd0b130d6eaac1e02c3184",
+  "prompts": {},
+  "humans": {
+    "h_4a2ab1943fed29": {
+      "author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    }
+  },
+  "sessions": {
+    "s_8209f4c871b2ae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2559f-783d-7232-be69-96077d0a5490",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Vladislav Katolyk <v.katolyk@bestdoctor.ru>"
+    }
+  }
+}
