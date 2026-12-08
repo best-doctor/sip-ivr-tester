@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Add `--sip-debug` to show pjsua diagnostics and its exit status.
+
 ## 0.2.1
 
 - Write non-interactive logs as JSONL.

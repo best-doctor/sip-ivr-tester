@@ -30,6 +30,7 @@ class ProbeOptions(BaseModel, frozen=True):
     record_dir: pathlib.Path
     record: bool
     live: bool
+    sip_debug: bool = False
     require_text: bool
     expect_text: str | None
 

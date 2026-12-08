@@ -69,6 +69,9 @@ def main() -> int:
         "--live", action="store_true", help="Show call progress and the IVR transcript in your terminal."
     )
     parser.add_argument(
+        '--sip-debug', action='store_true', help='Log pjsua output and exit status to stderr.',
+    )
+    parser.add_argument(
         "--json", action="store_true", help="Emit JSON results in live mode as well."
     )
     parser.add_argument("--language", choices=MODEL_NAMES, help="Recognition language (default: ru).")
@@ -116,7 +119,7 @@ def main() -> int:
         expect_text = normalize_phrase(expect_text)
         if not expect_text:
             parser.error("--expect-text requires a nonempty phrase.")
-    configure_logging(settings.log_level)
+    configure_logging('DEBUG' if args.sip_debug else settings.log_level)
     logger = get_logger()
     model = None
     if args.live or args.require_text or expect_text is not None:
@@ -146,6 +149,7 @@ def main() -> int:
                 record_dir=settings.record_dir,
                 record=args.record,
                 live=args.live,
+                sip_debug=args.sip_debug,
                 require_text=args.require_text,
                 expect_text=expect_text,
             )

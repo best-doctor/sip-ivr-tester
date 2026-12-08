@@ -31,6 +31,9 @@ recording = next((arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--
 duration = int(next(arg.split('=', 1)[1] for arg in sys.argv if arg.startswith('--duration=')))
 if record != bool(recording) or (not record and duration != 1):
     sys.exit(2)
+if config == 'invalid-registrar':
+    print('Error: invalid SIP URL in registrar argument', file=sys.stderr)
+    sys.exit(0)
 if config == 'forbidden':
     print('SIP registration failed, status=403 (Forbidden)', flush=True)
 else:
@@ -142,6 +145,38 @@ def test__sip_probe__ordered_routes(
     for recording in recordings:
         with wave.open(recording, "rb") as audio:
             assert audio.getnframes() == 10 * audio.getframerate()
+
+
+@pytest.mark.usefixtures('fake_pjsua')
+@pytest.mark.parametrize('sip_debug', [False, True])
+def test__sip_probe__logs_startup_error_only_in_sip_debug_mode(
+    tmp_path: pathlib.Path, sip_debug: bool,
+) -> None:
+    """
+    Arrange: SIP-клиент пишет ошибку настройки в stderr и завершается с кодом 0.
+    Act: запускаем проверку с флагом отладки и без него.
+    Assert: диагностические события появляются только с флагом, а JSON-результат одинаков.
+    """
+    config = tmp_path / 'invalid-registrar.conf'
+    config.touch()
+
+    result = subprocess.run(
+        [
+            sys.executable, str(SCRIPT), '--route', str(config), DESTINATION,
+            *(['--sip-debug'] if sip_debug else []),
+        ],
+        capture_output=True, text=True, timeout=10, check=False,
+    )
+
+    assert result.returncode == 1
+    assert json.loads(result.stdout)['outcome'] == 'registration_client_exited'
+    events = {event['event']: event for event in map(json.loads, result.stderr.splitlines())}
+    assert ('pjsua output' in events) == sip_debug
+    assert ('pjsua exited' in events) == sip_debug
+    if sip_debug:
+        assert events['pjsua output']['message'] == 'Error: invalid SIP URL in registrar argument'
+        assert events['pjsua exited']['stage'] == 'registration'
+        assert events['pjsua exited']['returncode'] == 0
 
 
 @pytest.mark.usefixtures("fake_pjsua")

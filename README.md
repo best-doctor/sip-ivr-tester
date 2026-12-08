@@ -41,7 +41,7 @@ By default the probe cancels as soon as it receives SIP `180 Ringing`. The resul
 Set `CALL_TESTER_SIP_CONFIG` to the complete multiline `pjsua` configuration. With this source, pass the SIP URI using `--destination`. The CLI writes a private temporary file for `pjsua` and removes it when the probe ends.
 
 ```sh
-docker run --rm -e CALL_TESTER_SIP_CONFIG ghcr.io/best-doctor/sip-ivr-tester:v0.2.1 \
+docker run --rm -e CALL_TESTER_SIP_CONFIG ghcr.io/best-doctor/sip-ivr-tester:v0.2.2 \
   scripts/sip_probe.py --destination 'sip:+12025550123@sip.example.org'
 ```
 
@@ -56,6 +56,8 @@ pdm run probe --live --language en --record-seconds 45 \
 ```
 
 `--live` displays the SIP stages and updates the transcript while the call is in progress. Vosk reads audio from a temporary WAV file as `pjsua` writes it. To keep the recording, add `--record`. To also emit a JSON result, add `--json`. The screenshot above uses a fictional IVR menu.
+
+Add `--sip-debug` to see `pjsua` diagnostics and its exit status on stderr. The flag works with `--live` and with a ring-only probe. SIP logs can contain phone numbers and account details, so review them before sharing.
 
 | Flag | Check |
 | --- | --- |
@@ -103,7 +105,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
   sip-ivr-tester-stt scripts/transcribe.py /recordings/call.wav
 ```
 
-Unpack Vosk Small models into `models/` when using this bind mount. The image workflow publishes `ghcr.io/best-doctor/sip-ivr-tester` on GitHub Container Registry. Pin the base image with `v0.2.1` or the speech-enabled image with `v0.2.1-stt`. The rolling tags are `latest` and `latest-stt`.
+Unpack Vosk Small models into `models/` when using this bind mount. The image workflow publishes `ghcr.io/best-doctor/sip-ivr-tester` on GitHub Container Registry. Pin the base image with `v0.2.2` or the speech-enabled image with `v0.2.2-stt`. The rolling tags are `latest` and `latest-stt`.
 
 ## Scheduled checks and alerts
 

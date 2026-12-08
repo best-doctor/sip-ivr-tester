@@ -19,24 +19,40 @@ CALL_STATE = re.compile(
 RINGING_OR_CALL_STATE = re.compile(
     rb"|".join((rb"(?P<ringing>Call \d+ state changed to EARLY \(180\b)", CALL_STATE.pattern))
 )
+SIP_AUTH_HEADER = re.compile(rb'^\s*(?:Proxy-)?Authorization\s*:', re.IGNORECASE)
+
+
+def log_client_line(line: bytes) -> None:
+    if SIP_AUTH_HEADER.match(line):
+        return
+    message = line.decode(errors='replace').strip()
+    if message:
+        get_logger().debug('pjsua output', message=message)
 
 
 async def wait_for_log(
-    stream: asyncio.StreamReader, pattern: re.Pattern[bytes], timeout: float
+    stream: asyncio.StreamReader, pattern: re.Pattern[bytes], timeout: float, *, sip_debug: bool,
 ) -> re.Match[bytes]:
     async with asyncio.timeout(timeout):
         while line := await stream.readline():
+            if sip_debug:
+                log_client_line(line)
             if match := pattern.search(line):
                 return match
     raise EOFError
 
 
-async def stop_client(process: asyncio.subprocess.Process, stdin: asyncio.StreamWriter) -> None:
+async def stop_client(
+    process: asyncio.subprocess.Process, stdin: asyncio.StreamWriter, *, sip_debug: bool,
+) -> None:
     # Даже при тайм-ауте даём клиенту отправить CANCEL или BYE.
     if process.returncode is None:
         stdin.write(b"shutdown\n")
     try:
-        await asyncio.wait_for(process.communicate(), timeout=5)
+        output, _ = await asyncio.wait_for(process.communicate(), timeout=5)
+        if sip_debug:
+            for line in output.splitlines():
+                log_client_line(line)
     except TimeoutError:
         if process.returncode is None:
             with contextlib.suppress(ProcessLookupError):
@@ -50,16 +66,18 @@ async def wait_for_call_result(
     timeout: int,
     record_seconds: int | None,
     live: bool,
+    *,
+    sip_debug: bool,
 ) -> CallAttempt:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
-    call = await wait_for_log(stdout, RINGING_OR_CALL_STATE, timeout)
+    call = await wait_for_log(stdout, RINGING_OR_CALL_STATE, timeout, sip_debug=sip_debug)
     ringing = call["ringing"] is not None
     if ringing and record_seconds is None:
         stdin.write(b"call hangup_all\n")
         await stdin.drain()
         with contextlib.suppress(TimeoutError, EOFError):
-            final = await wait_for_log(stdout, CALL_STATE, 2)
+            final = await wait_for_log(stdout, CALL_STATE, 2, sip_debug=sip_debug)
             if final["sip_code"] is None:
                 return CallAttempt(
                     outcome=CallOutcome.ANSWERED_BEFORE_CANCEL, sip_code=200, dial_success=True
@@ -70,7 +88,9 @@ async def wait_for_call_result(
         if live:
             get_logger().info("Ringing", sip_code=180)
         try:
-            call = await wait_for_log(stdout, CALL_STATE, deadline - loop.time())
+            call = await wait_for_log(
+                stdout, CALL_STATE, deadline - loop.time(), sip_debug=sip_debug,
+            )
         except TimeoutError:
             return CallAttempt(outcome=CallOutcome.CALL_TIMEOUT, dial_success=True)
         except EOFError:
@@ -89,7 +109,10 @@ async def wait_for_call_result(
     if live:
         get_logger().info("Call answered, listening to IVR", max_seconds=record_seconds)
     with contextlib.suppress(TimeoutError, EOFError):
-        await wait_for_log(stdout, re.compile(rb"Call \d+ is DISCONNECTED"), record_seconds + 5)
+        await wait_for_log(
+            stdout, re.compile(rb"Call \d+ is DISCONNECTED"), record_seconds + 5,
+            sip_debug=sip_debug,
+        )
     return CallAttempt(outcome=CallOutcome.ANSWERED, dial_success=True)
 
 
@@ -102,6 +125,7 @@ async def call_via_pjsua(
     record_seconds: int,
     recording: pathlib.Path | None = None,
     live: bool = False,
+    sip_debug: bool = False,
 ) -> CallAttempt:
     record_options = (
         ("--auto-rec", f"--rec-file={recording}", f"--duration={record_seconds}")
@@ -114,7 +138,7 @@ async def call_via_pjsua(
         "--use-cli",
         "--cli-telnet-port=0",
         "--stdout-no-buf",
-        "--app-log-level=3",
+        f'--app-log-level={4 if sip_debug else 3}',
         "--local-port=0",
         "--null-audio",
         "--max-calls=1",
@@ -130,7 +154,7 @@ async def call_via_pjsua(
 
     stage = "registration"
     try:
-        registration = await wait_for_log(stdout, REGISTRATION, timeout)
+        registration = await wait_for_log(stdout, REGISTRATION, timeout, sip_debug=sip_debug)
         if registration[1] == b"failed":
             return CallAttempt(
                 outcome=CallOutcome.REGISTRATION_FAILED, sip_code=int(registration[2])
@@ -145,10 +169,13 @@ async def call_via_pjsua(
             stdin, stdout, timeout,
             record_seconds=record_seconds if recording is not None else None,
             live=live,
+            sip_debug=sip_debug,
         )
     except TimeoutError:
         return CallAttempt(outcome=CallOutcome(f"{stage}_timeout"))
     except (EOFError, BrokenPipeError, ConnectionResetError):
         return CallAttempt(outcome=CallOutcome(f"{stage}_client_exited"))
     finally:
-        await stop_client(process, stdin)
+        await stop_client(process, stdin, sip_debug=sip_debug)
+        if sip_debug:
+            get_logger().debug('pjsua exited', stage=stage, returncode=process.returncode)

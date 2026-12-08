@@ -58,6 +58,7 @@ async def record_call(
             attempt = await call_via_pjsua(
                 executable, config, destination, options.timeout,
                 record_seconds=options.record_seconds, recording=recording, live=options.live,
+                sip_debug=options.sip_debug,
             )
         finally:
             if live_task is not None:
@@ -132,6 +133,7 @@ async def run_probe(
             attempt = await call_via_pjsua(
                 executable, config, destination, options.timeout,
                 record_seconds=options.record_seconds,
+                sip_debug=options.sip_debug,
             )
         dial_success = dial_success or attempt.dial_success
         succeeded = attempt.outcome in SUCCESSFUL_OUTCOMES
